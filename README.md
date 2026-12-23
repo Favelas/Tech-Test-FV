@@ -157,3 +157,21 @@ We expect you to use AI tools. We want to see **how** you used them:
      - the trade-offs you made and what you would do with more time.
 
 Good luck, and have fun breaking things. 🐞
+
+## Running the candidate tests
+
+The store itself is unchanged: **Node.js 22.13+**, `npm start` → http://localhost:3000, `npm run reset` to restore seed data. The app still has no runtime npm dependencies.
+
+The Playwright suite needs a one-time install:
+
+```bash
+npm install
+npx playwright install chromium
+npm test
+```
+
+`npm test` starts the app on port 3000 if it is not already running. You do not need a separate `npm start` for the suite.
+
+Some tests are marked as expected failures for open bugs in `BUGS.md`. The list reporter prints `x` for those cases. A successful run ends with **31 passed** and exit code **0**.
+
+More commands: [`tests/README.md`](tests/README.md).

@@ -13,7 +13,7 @@ npx playwright install chromium
 
 ## Start the app
 
-Tests start the server via `playwright.config.ts` (`webServer` → `npm start` on port 3000). You can also run the app yourself:
+`npm test` starts the server via `playwright.config.ts` (`webServer` → `npm start` on port 3000) if it is not already running. You do not need to start the app first. You can also run the app yourself:
 
 ```bash
 npm start
@@ -47,7 +47,7 @@ Some tests call `test.fail()` because they assert README behaviour while documen
 - **BUG-16** cart counter after Remove
 - **BUG-19** subtotal two decimals
 
-On a defective build those tests **fail as expected** and the run still exits **0**. Each expected failure is its own test so later assertions still run.
+On a defective build those tests **fail as expected**. The list reporter prints `x` for them. The run still exits **0** and should end with **31 passed**. Each expected failure is its own test so later assertions still run.
 
 ## Structure
 

@@ -16,6 +16,8 @@ npx playwright install chromium
 npm test
 ```
 
+`npm test` starts the app on port 3000 if needed. Known-bug tests print `x` and still count as passed; a successful run ends with `31 passed` and exit code 0.
+
 See [`tests/README.md`](tests/README.md) for layout and expected-failure behaviour.
 
 ## Email
