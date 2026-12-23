@@ -1,6 +1,6 @@
 # Pixel Market — cart, coupon, and checkout
 
-Test design for the **cart → coupon → checkout** flow per `README.md` (product requirements table and API reference). Run each case after `npm run reset` or `POST /api/reset`. Sign in as **Ana Gomez** unless noted. Cart quantity changes commit on **blur**. Checkout is **`POST /api/checkout`** (not `POST /api/orders`).
+Test design for the **cart → coupon → checkout** flow per `README.md`. Run each case after `npm run reset` or `POST /api/reset`. Sign in as **Ana Gomez** unless noted. Cart quantity changes commit on **blur**. Checkout is **`POST /api/checkout`**.
 
 **Seed data used here**
 
@@ -86,7 +86,7 @@ Coupons: `SAVE10` (10%), `WELCOME5` (5%), case-insensitive. `LAUNCH50` expired 2
 | **Steps** | 1. `POST /api/cart/items` `{"productId":6,"quantity":0}`. |
 | **Expected** | **4xx**. No zero-quantity line. |
 
-### TC-CART-010 *(Happy)* — Remove line updates totals
+### TC-CART-010 *(Happy)* — Remove line updates totals and counter
 
 | | |
 | --- | --- |
@@ -99,6 +99,20 @@ Coupons: `SAVE10` (10%), `WELCOME5` (5%), case-insensitive. `LAUNCH50` expired 2
 | --- | --- |
 | **Steps** | 1. As Ana, add Hollow Lantern (counter **1**). 2. Switch to Ben Carter → open cart. 3. Switch back to Ana → open cart. |
 | **Expected** | Ben: empty cart, counter **0**. Ana: still has Hollow Lantern. |
+
+### TC-CART-012 *(Negative)* — Negative quantity in UI
+
+| | |
+| --- | --- |
+| **Steps** | 1. Add Rust & Rivets → open cart. 2. Set quantity **−1** → blur. |
+| **Expected** | Error. Counter stays **≥ 0**. Total is not negative. |
+
+### TC-CART-013 *(Boundary)* — Money shows two decimals
+
+| | |
+| --- | --- |
+| **Steps** | 1. Add Rust & Rivets. 2. Set quantity **10** → blur. |
+| **Expected** | Subtotal **$9.90**, total **$9.90**. |
 
 ---
 
@@ -155,8 +169,8 @@ Scenario Outline: Apply percentage coupon to whole subtotal
 
 | | |
 | --- | --- |
-| **Steps** | 1. UI: clear coupon field → apply. *(Optional API:* `POST /api/cart/coupon` `{"code":""}` *)* |
-| **Expected** | Error. Discount unchanged. |
+| **Steps** | 1. UI: clear coupon field → apply. Optional API: `POST /api/cart/coupon` `{"code":""}`. |
+| **Expected** | Error. Discount unchanged. API returns **400**. |
 
 ### TC-CPN-007 *(Happy)* — Discount on combined subtotal
 
@@ -248,20 +262,37 @@ Feature: Place order
 | **Steps** | 1. Empty cart → place order with valid email (UI or API). |
 | **Expected** | Error. No order. |
 
-### TC-CHK-009 *(Happy / Negative)* — Order list scoped to shopper
+### TC-CHK-009 *(Negative)* — Checkout quantity above stock
+
+| | |
+| --- | --- |
+| **Steps** | 1. Quiet Orbit quantity **6** in cart (stock **5**). 2. Place order with **ana@example.com**. |
+| **Expected** | Error. No order. Stock still **5**. |
+
+### TC-CHK-010 *(Negative)* — Checkout with zero or negative quantity
+
+| | |
+| --- | --- |
+| **Steps** | 1. Cart line quantity **0** or **−1**. 2. `POST /api/checkout` with a valid email. |
+| **Expected** | **4xx**. No order. No `order_items.quantity ≤ 0`. |
+
+### TC-CHK-011 *(Happy / Negative)* — Order list scoped to shopper
 
 | | |
 | --- | --- |
 | **Pre** | Ben Carter has seed order **$34.98**; Ana has none. |
-| **Steps** | 1. Ana places an order (e.g. Bubble Blasters). 2. **My orders** as Ana, then as Ben. |
-| **Expected** | Ana sees only her order. Ben sees only his **$34.98** order, not Ana’s. |
+| **Steps** | 1. Ana places an order. 2. **My orders** as Ana, then switch to Ben **without** closing the panel, then click **My orders** again. |
+| **Expected** | Ana sees only her order. After the switch, Ben sees only his **$34.98** order. |
 
 ---
 
 ## What runs on every pull request
 
-After `POST /api/reset`, run a **single worker** against one database: smoke (health + cart panel), add in-stock item and stock-boundary reject (TC-CART-003/004 or API equivalent), block out-of-stock add (TC-CART-008), **SAVE10** happy path and **LAUNCH50** rejected (TC-CPN-001/004), full path **add → coupon → `POST /api/checkout`** with total and stock check (TC-CHK-002 or TC-CHK-003), and one invalid-email checkout (TC-CHK-007).
-
-**Leave out of PR:** lowercase coupon alias, $0.99 rounding (TC-CPN-008), multi-line coupon math, API quantity matrix (TC-CART-006), coupon delete, multi-qty stock proof (TC-CHK-004), user-switch cart case, extra email variants, and catalog/search/sort work — run those nightly or before release.
-
-Promote a manual case into automation only once it has caught a real regression; until then it adds runtime without much signal on every commit.
+After `POST /api/reset`, run one worker against the shared database.
+On every PR: smoke; quantity equal to stock accepted and above stock rejected (TC-CART-003/004); API out-of-stock add blocked (TC-CART-008).
+Also on every PR: `SAVE10` on a two-line cart (TC-CPN-007) and expired `LAUNCH50` rejected (TC-CPN-004).
+Also on every PR: checkout with coupon, charged total, and stock reduced by quantity 2 (TC-CHK-002 / TC-CHK-004).
+Also on every PR: invalid or missing email returns 4xx and no stack trace (TC-CHK-007).
+Leave off the PR gate: lowercase coupon alias, $0.99 rounding (TC-CPN-008), coupon delete, and the full API quantity matrix (TC-CART-006).
+Leave off the PR gate: user-switch cart isolation, extra email strings, and catalog search/sort/pagination — those run nightly or before release.
+A known product bug may stay in the suite as `test.fail()` linked to `BUGS.md` so the PR still shows the open defect.

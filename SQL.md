@@ -2,9 +2,9 @@
 
 Status: Complete (23 Dec 2026). Database: `data/store.db`. Run these after `npm run reset` unless a check says to buy first. The cart is not a table in this database. Stock lives on `products.stock`. Purchased lines live on `order_items`.
 
-Seed baseline checked on 22 Dec 2026, before any exploratory purchase in this session: 1 order, 2 order items, and the two result sets below were empty. Re-run questions 1 and 3 after you have tried to break the cart. Paste the new result under each query. Do not replace the seed baseline; add a dated line under it.
+Seed baseline: 1 order, 2 order items. Questions 1 and 3 were empty on the seed. Re-run questions 1 and 3 after cart abuse. Keep the seed baseline and add the post-abuse result under it.
 
-Float dust is not a defect. A difference of one cent is. The comparisons use `ABS(... ) > 0.001` so binary `REAL` noise does not flag a row, and a $0.01 miss still does.
+Float dust is not a defect. A difference of one cent is. The comparisons use `ABS(...) > 0.001` so binary `REAL` noise does not flag a row, and a $0.01 miss still does.
 
 ## 1. Orders whose total is not the sum of the lines minus the discount
 
@@ -28,21 +28,23 @@ HAVING ABS(
 ORDER BY o.id;
 ```
 
-**Seed result (22 Dec 2026):** no rows. Order 1 is Ben Carter, lines $19.99 + $14.99, discount $0.00, stored total $34.98.
+**Seed result (23 Dec 2026):** no rows. Order 1 is Ben Carter, lines $19.99 + $14.99, discount $0.00, stored total $34.98.
 
-**After exploratory testing (23 Dec 2026):** no rows — same query after cart abuse flows (zero-qty checkout, negative-qty checkout per **BUG-02** / **BUG-03**). Stored `orders.total` still matched `SUM(lines) − discount` for every order in the database at that point; the defects are bad business data (negative or zero quantities), not a mismatch between `orders.total` and line math.
+**After cart abuse (23 Dec 2026):** no rows. Same query after the zero-qty checkout and the negative-qty checkout in question 3. Stored `orders.total` still matched `SUM(lines) − discount` for order 2 (`total` 0) and order 3 (`total` −4.99). The defects are invalid quantities, not a mismatch between `orders.total` and line math.
 
 ## 2. Did this UI purchase reduce stock by the quantity bought?
 
-There is no stock-history table. Capture stock before you place the order, then compare it with stock after. The confirmation message supplies the order id.
+There is no stock-history table. Capture stock before you place the order, then compare it with stock after. The confirmation message supplies the order id. Use a quantity **greater than 1**. A quantity of 1 cannot tell “minus quantity” from “minus one”.
 
-Before you click **Place order** (one row per title you are about to buy):
+Before you click **Place order**:
 
 ```sql
 SELECT id, title, stock AS stock_before
 FROM products
 WHERE title IN ('Quiet Orbit');
 ```
+
+**Before result (23 Dec 2026):** Quiet Orbit id 10, `stock_before` **5**.
 
 After the order, replace the two literals. `stock_before` is the number you just wrote down. `order_id` is the id from the confirmation.
 
@@ -58,28 +60,22 @@ SELECT
 FROM orders o
 JOIN order_items oi ON oi.order_id = o.id
 JOIN products p ON p.id = oi.product_id
-WHERE o.id = 0;
+WHERE o.id = 2;
 ```
 
-Change `5` and `0` to the captured stock and the new order id. For more than one line, run the before-query for each title and check each row: `stock_after` must equal `stock_before - purchased`.
+`stock_after` must equal `stock_before - purchased`. A mismatch is a failed check.
 
-A mismatch, a missing `order_items` row, or a second product whose stock moved when it was not in the order is a failed check. Record the before values, the after rows, and pass or fail.
-
-**Result (23 Dec 2026, UI):** `npx playwright test tests/ui/stock-after-purchase.spec.ts` after `npm run reset`. Signed in as Ana Gomez, searched **Hollow Lantern**, added 1 unit, checkout email `stock.check@example.com`. Confirmation **Order #2**.
-
-| Order id | Product | Stock before | Purchased | Stock after | Result |
-| --- | --- | --- | --- | --- | --- |
-| 2 | Hollow Lantern | 25 | 1 | 24 | **Pass** — `stock_after` = `stock_before − purchased` |
-
-Post-checkout row from `data/store.db` (same shape as the query above):
+**UI steps (23 Dec 2026):** `POST /api/reset`. Signed in as Ana Gomez. Searched **Quiet Orbit**, added 1 unit, set quantity **2**, checkout email `stock.check@example.com`. Confirmation **Order #2 placed! Total $200.00**. Catalog then showed **4 left**.
 
 | order_id | product_id | title | stock_before | purchased | stock_after | expected_stock |
 | ---: | ---: | --- | ---: | ---: | ---: | ---: |
-| 2 | 1 | Hollow Lantern | 25 | 1 | 24 | 24 |
+| 2 | 10 | Quiet Orbit | 5 | 2 | **4** | **3** |
+
+**Result: Fail.** Stock fell by 1, not by the 2 units purchased (**BUG-04**).
 
 ## 3. Order items with a quantity of 0 or less
 
-Run this after the cart boundary attempts (quantity 0, negative, and above stock), not only on the seed.
+Run this after the cart boundary attempts (quantity 0 and negative), not only on the seed. Do **not** reset between the zero-qty checkout and the negative-qty checkout, or the zero row disappears.
 
 ```sql
 SELECT
@@ -95,19 +91,19 @@ WHERE oi.quantity <= 0
 ORDER BY oi.order_id, oi.id;
 ```
 
-**Seed result (22 Dec 2026):** no rows.
+**Seed result (23 Dec 2026):** no rows.
 
-**After trying to break the cart (23 Dec 2026):** one row — reproduced manually via API (same steps as **BUG-03** / **BUG-02**):
+**After trying to break the cart (23 Dec 2026):**
 
 1. `POST /api/reset`
-2. `POST /api/cart/items` with `X-User-Id: 1`, `{"productId":6,"quantity":0}` → `POST /api/checkout` `{"email":"ana@example.com"}` (creates zero-qty line)
-3. `POST /api/reset` again, add product 6 qty 1, `PATCH /api/cart/items/6` `{"quantity":-1}` → checkout (creates negative qty line)
-4. Run the query above **before** the next reset
-
-Then run `npm run reset` to restore seed for other work.
+2. `POST /api/cart/items` with `X-User-Id: 1`, `{"productId":6,"quantity":0}` → `POST /api/checkout` `{"email":"ana@example.com"}` (order 2, total 0)
+3. Run the query — one row, quantity **0**
+4. Without reset: add product 6 qty 1, `PATCH /api/cart/items/6` `{"quantity":-1}` → checkout (order 3, total −4.99)
+5. Run the query again **before** the next reset
 
 | order_item_id | order_id | product_id | title | quantity | unit_price |
 | ---: | ---: | ---: | --- | ---: | ---: |
-| 3 | 2 | 6 | Bubble Blasters | **−1** | 4.99 |
+| 3 | 2 | 6 | Bubble Blasters | **0** | 4.99 |
+| 4 | 3 | 6 | Bubble Blasters | **−1** | 4.99 |
 
-This confirms corrupt `order_items` can be created when checkout accepts invalid cart lines (**BUG-02**, **BUG-05**).
+This confirms corrupt `order_items` can be created when checkout accepts invalid cart lines (**BUG-02**, **BUG-03**). Then run `npm run reset` to restore seed for other work.

@@ -60,7 +60,7 @@ Auxiliary artifacts (`out/TECH_TEST_PLAN.md`, `postman/`, `.cursor/skills/`) sup
 
 **What came back:** Draft bug blocks with steps and API/UI oracles aligned to the requirements table.
 
-**What I kept:** Wording after I verified in the browser/API (e.g. lowercase `rust` → no games; `$100.00` before `$12.49` on price sort; **Paper Knights** on more than one page). These became **BUG-09**–**BUG-11**; they belong in the bug log even though `TEST_CASES.md` stays cart/coupon/checkout-only.
+**What I kept:** Wording after I verified in the browser/API (e.g. lowercase `rust` → no games; `$100.00` before `$12.49` on price sort; **Paper Knights** on more than one page). These became **BUG-12**–**BUG-14**; they belong in the bug log even though `TEST_CASES.md` stays cart/coupon/checkout-only.
 
 ---
 
@@ -87,6 +87,16 @@ Auxiliary artifacts (`out/TECH_TEST_PLAN.md`, `postman/`, `.cursor/skills/`) sup
 | **What I changed** | Replaced the comprehensive file with the current **`TEST_CASES.md`** (Cart / Coupons / Checkout + PR note). Left catalog/auth coverage in **`BUGS.md`** and manual/Postman exploration, not in the graded test-design doc. Optional CSV/plan material stays under **`out/`**. Added the reviewer skill rule: do not use QA Scribe generators to expand this brief unless the output stays out of submission. |
 
 **Lesson:** For timed tech tests, the model optimises for “thorough QA” by default. The human has to anchor every document to a **single sentence in the README** before accepting a large diff.
+
+### Case: quantity-1 stock check marked SQL Q2 as Pass
+
+| | |
+| --- | --- |
+| **What I asked** | Draft `SQL.md` question 2 and a UI stock test after checkout. |
+| **What the tool did** | Bought **Hollow Lantern** quantity **1**, saw stock 25 → 24, and wrote **Pass**. The matching Playwright assertion was `stockBefore - 1`. |
+| **What I observed instead** | README requires stock to drop by the **quantity purchased**. Buying 1 unit cannot distinguish “minus quantity” from the real bug “minus one”. A later API buy of Bubble Blasters quantity **5** left stock **99**, not **95**. |
+| **How I noticed** | I re-ran checkout with quantity greater than 1 and compared `order_items.quantity` with the stock delta. The quantity-1 Pass was the wrong oracle. |
+| **What I changed** | `SQL.md` Q2 now uses a UI purchase of Quiet Orbit quantity **2**. The stock tests assert `stockBefore - quantity` and are marked `test.fail()` for **BUG-04**. |
 
 ---
 

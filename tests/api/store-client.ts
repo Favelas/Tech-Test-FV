@@ -83,10 +83,23 @@ export class StoreClient {
     return this.request.delete('/api/cart/coupon', { headers: this.user(userId) });
   }
 
+  removeItem(userId: number, productId: number): Promise<APIResponse> {
+    return this.request.delete(`/api/cart/items/${productId}`, {
+      headers: this.user(userId),
+    });
+  }
+
   checkout(userId: number, email: string): Promise<APIResponse> {
     return this.request.post('/api/checkout', {
       headers: this.user(userId),
       data: { email },
+    });
+  }
+
+  checkoutBody(userId: number, data: unknown): Promise<APIResponse> {
+    return this.request.post('/api/checkout', {
+      headers: this.user(userId),
+      data,
     });
   }
 

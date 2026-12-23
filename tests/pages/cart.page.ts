@@ -42,6 +42,10 @@ export class CartPage {
     await input.blur();
   }
 
+  async remove(title: string): Promise<void> {
+    await this.line(title).getByTestId('remove-item').click();
+  }
+
   async applyCoupon(code: string): Promise<void> {
     await this.couponInput.fill(code);
     await this.applyCouponButton.click();

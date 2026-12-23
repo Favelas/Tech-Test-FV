@@ -67,6 +67,12 @@ export class CatalogPage {
     await wait;
   }
 
+  async nextPage(): Promise<void> {
+    const wait = this.waitForCatalogResponse();
+    await this.page.getByTestId('next-page').click();
+    await wait;
+  }
+
   card(title: string): Locator {
     return this.productCards.filter({
       has: this.page.getByRole('heading', { name: title, level: 3 }),

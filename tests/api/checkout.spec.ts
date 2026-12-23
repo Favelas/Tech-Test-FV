@@ -1,9 +1,10 @@
 import { test, expect } from '../fixtures/base.fixture';
 
 const HOLLOW_LANTERN_ID = 1;
+const BUBBLE_BLASTERS_ID = 6;
 
 test.describe('API checkout @api', () => {
-  test('POST /api/checkout creates an order, mirrors cart lines, and deducts stock', async ({
+  test('POST /api/checkout creates an order, mirrors cart lines, and clears the cart', async ({
     store,
     userId,
   }) => {
@@ -44,8 +45,17 @@ test.describe('API checkout @api', () => {
 
     const emptyCart = await store.cartJson(userId);
     expect(emptyCart.items).toHaveLength(0);
+  });
 
-    const productAfter = await store.product(HOLLOW_LANTERN_ID);
+  test('reduces stock by the quantity purchased', async ({ store, userId }) => {
+    test.fail(true, 'BUG-04: checkout decrements stock by 1, not by quantity');
+
+    const quantity = 5;
+    const product = await store.product(BUBBLE_BLASTERS_ID);
+    await store.addItem(userId, BUBBLE_BLASTERS_ID, quantity);
+    await store.checkoutJson(userId, 'ana.stock@example.com');
+
+    const productAfter = await store.product(BUBBLE_BLASTERS_ID);
     expect(productAfter.stock).toBe(product.stock - quantity);
   });
 });
