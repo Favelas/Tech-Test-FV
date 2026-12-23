@@ -5,7 +5,17 @@
   "description": "Pixel Market - system under test for the RVS QA Engineer technical assessment",
   "scripts": {
     "start": "node --no-warnings server.js",
-    "reset": "node --no-warnings server.js --reset"
+    "reset": "node --no-warnings server.js --reset",
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:api": "playwright test tests/api",
+    "test:ui": "playwright test tests/ui"
   },
-  "engines": { "node": ">=22.13" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12"
+  }
 }

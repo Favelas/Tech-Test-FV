@@ -1,0 +1,531 @@
+{
+  "runAt": "2026-12-23T03:12:56.798Z",
+  "baseUrl": "http://localhost:3000",
+  "summary": {
+    "passed": 18,
+    "failed": 11
+  },
+  "violations": [
+    {
+      "folder": "3. Cart & Stock",
+      "test": "POST Add out-of-stock Paper Knights (12)",
+      "endpoint": "POST /api/cart/items",
+      "expected": "HTTP 4xx (out of stock cannot be added via API)",
+      "actual": "HTTP 201 — cart accepted OOS item: {\"items\":[{\"productId\":6,\"title\":\"Bubble Blasters\",\"unitPrice\":4.99,\"quantity\":1,\"stock\":100},{\"productId\":12,\"title\":\"Paper Knights\",\"unitPrice\":19.99,\"quantity\":1,\"stock\":0}],\"coupon\":null,\"subtotal\":24.98,\"discount\":0,\"total\":24.98}",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 1,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 24.98,
+        "discount": 0,
+        "total": 24.98
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/items\" -H \"X-User-Id: 1\" -d '{\"productId\":12,\"quantity\":1}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "POST Add quantity 0",
+      "endpoint": "POST /api/cart/items",
+      "expected": "HTTP 4xx",
+      "actual": "HTTP 201",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 1,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 24.98,
+        "discount": 0,
+        "total": 24.98
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/items\" -H \"X-User-Id: 1\" -d '{\"productId\":6,\"quantity\":0}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "PATCH quantity 0",
+      "endpoint": "PATCH /api/cart/items/6",
+      "expected": "HTTP 4xx (quantity must be >= 1)",
+      "actual": "HTTP 200 — stored qty=0",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 0,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 19.99,
+        "discount": 0,
+        "total": 19.99
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X PATCH \"http://localhost:3000/api/cart/items/6\" -H \"X-User-Id: 1\" -d '{\"quantity\":0}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "PATCH negative quantity",
+      "endpoint": "PATCH /api/cart/items/6",
+      "expected": "HTTP 4xx",
+      "actual": "HTTP 200 — stored qty=-1",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": -1,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 15,
+        "discount": 0,
+        "total": 15
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X PATCH \"http://localhost:3000/api/cart/items/6\" -H \"X-User-Id: 1\" -d '{\"quantity\":-1}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "PATCH fractional quantity",
+      "endpoint": "PATCH /api/cart/items/6",
+      "expected": "HTTP 4xx (whole number quantity)",
+      "actual": "HTTP 200 — stored qty=1.5",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 1.5,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 27.48,
+        "discount": 0,
+        "total": 27.48
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X PATCH \"http://localhost:3000/api/cart/items/6\" -H \"X-User-Id: 1\" -d '{\"quantity\":1.5}'"
+    },
+    {
+      "folder": "4. Coupons",
+      "test": "POST SAVE10",
+      "endpoint": "POST /api/cart/coupon",
+      "expected": "HTTP 200, coupon SAVE10, discount $10 on $100",
+      "actual": "HTTP 200 — {\"coupon\":\"SAVE10\",\"discount\":0,\"total\":0}",
+      "body": {
+        "items": [],
+        "coupon": "SAVE10",
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/coupon\" -H \"X-User-Id: 1\" -d '{\"code\":\"SAVE10\"}'"
+    },
+    {
+      "folder": "4. Coupons",
+      "test": "POST expired LAUNCH50",
+      "endpoint": "POST /api/cart/coupon",
+      "expected": "HTTP 4xx (expired 2026-10-31)",
+      "actual": "HTTP 200 — coupon applied: LAUNCH50",
+      "body": {
+        "items": [],
+        "coupon": "LAUNCH50",
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/coupon\" -H \"X-User-Id: 1\" -d '{\"code\":\"LAUNCH50\"}'"
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "POST Checkout valid",
+      "endpoint": "POST /api/checkout",
+      "expected": "HTTP 201, orderId, total $4.99",
+      "actual": "HTTP 400 — orderId=undefined, total=undefined",
+      "body": {
+        "error": "Cart is empty"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/checkout\" -H \"X-User-Id: 1\" -d '{\"productId\":\"already-run\",\"email\":\"ana@example.com\"}'"
+    },
+    {
+      "folder": "6. Security & Negative Paths",
+      "test": "GET Order 1 as Ana (IDOR — Ben order)",
+      "endpoint": "GET /api/orders/1",
+      "expected": "HTTP 403 or 404 (only own orders by id)",
+      "actual": "HTTP 200 — exposed ben order: user_id=2, email=ben@example.com",
+      "body": {
+        "id": 1,
+        "user_id": 2,
+        "email": "ben@example.com",
+        "subtotal": 34.98,
+        "discount": 0,
+        "total": 34.98,
+        "coupon_code": null,
+        "created_at": "2026-10-02 18:21:07",
+        "items": [
+          {
+            "product_id": 1,
+            "title": "Hollow Lantern",
+            "quantity": 1,
+            "unit_price": 19.99
+          },
+          {
+            "product_id": 2,
+            "title": "Pixel Farmers",
+            "quantity": 1,
+            "unit_price": 14.99
+          }
+        ]
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/orders/1\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "POST Checkout with negative cart total",
+      "endpoint": "POST /api/checkout",
+      "expected": "HTTP 4xx — must not create order with negative total",
+      "actual": "HTTP 400 — {\"error\":\"Cannot read properties of undefined (reading 'trim')\",\"stack\":\"TypeError: Cannot read properties of undefined (reading 'trim')\\n    at J (C:\\\\Users\\\\maryf\\\\tech-test-qa-engineer-web\\\\server.js:2:28435)\\n    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)\\n    at async Server.<anonymous> (C:\\\\Users\\\\maryf\\\\tech-test-qa-engineer-web\\\\server.js:2:31986)\"}",
+      "body": {
+        "error": "Cart is empty"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/checkout\" -H \"X-User-Id: 1\" -d '{\"email\":\"ana@example.com\"}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "POST Starlight Courier (id 7, stock 0)",
+      "endpoint": "POST /api/cart/items",
+      "expected": "HTTP 4xx",
+      "actual": "HTTP 201 — {\"items\":[{\"productId\":7,\"title\":\"Starlight Courier\",\"unitPrice\":29.99,\"quantity\":1,\"stock\":0}],\"coupon\":null,\"subtotal\":29.99,\"discount\":0,\"total\":29.99}",
+      "body": {
+        "items": [
+          {
+            "productId": 7,
+            "title": "Starlight Courier",
+            "unitPrice": 29.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 29.99,
+        "discount": 0,
+        "total": 29.99
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/items\" -H \"X-User-Id: 1\" -d '{\"productId\":7,\"quantity\":1}'"
+    }
+  ],
+  "passes": [
+    {
+      "folder": "1. Setup",
+      "test": "GET Health",
+      "endpoint": "GET /api/health",
+      "expected": "HTTP 200, status ok",
+      "actual": "HTTP 200 — {\"status\":\"ok\"}",
+      "body": {
+        "status": "ok"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/health\""
+    },
+    {
+      "folder": "1. Setup",
+      "test": "POST Reset",
+      "endpoint": "POST /api/reset",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "body": {
+        "status": "reset"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/reset\""
+    },
+    {
+      "folder": "2. Users & Session",
+      "test": "GET Users",
+      "endpoint": "GET /api/users",
+      "expected": "HTTP 200, Ana Gomez present",
+      "actual": "HTTP 200",
+      "body": [
+        {
+          "id": 1,
+          "name": "Ana Gomez",
+          "email": "ana@example.com"
+        },
+        {
+          "id": 2,
+          "name": "Ben Carter",
+          "email": "ben@example.com"
+        },
+        {
+          "id": 3,
+          "name": "Chen Wei",
+          "email": "chen@example.com"
+        }
+      ],
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/users\""
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "POST Add valid item",
+      "endpoint": "POST /api/cart/items",
+      "expected": "HTTP 201",
+      "actual": "HTTP 201",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 1,
+            "stock": 100
+          }
+        ],
+        "coupon": null,
+        "subtotal": 4.99,
+        "discount": 0,
+        "total": 4.99
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/items\" -H \"X-User-Id: 1\" -d '{\"productId\":6,\"quantity\":1}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "GET Cart",
+      "endpoint": "GET /api/cart",
+      "expected": "HTTP 200",
+      "actual": "HTTP 200",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 1,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 24.98,
+        "discount": 0,
+        "total": 24.98
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/cart\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "PATCH increase qty",
+      "endpoint": "PATCH /api/cart/items/6",
+      "expected": "HTTP 200, quantity 2",
+      "actual": "HTTP 200",
+      "body": {
+        "items": [
+          {
+            "productId": 6,
+            "title": "Bubble Blasters",
+            "unitPrice": 4.99,
+            "quantity": 2,
+            "stock": 100
+          },
+          {
+            "productId": 12,
+            "title": "Paper Knights",
+            "unitPrice": 19.99,
+            "quantity": 1,
+            "stock": 0
+          }
+        ],
+        "coupon": null,
+        "subtotal": 29.97,
+        "discount": 0,
+        "total": 29.97
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X PATCH \"http://localhost:3000/api/cart/items/6\" -H \"X-User-Id: 1\" -d '{\"quantity\":2}'"
+    },
+    {
+      "folder": "3. Cart & Stock",
+      "test": "PATCH above stock (Quiet Orbit stock 5)",
+      "endpoint": "PATCH /api/cart/items/10",
+      "expected": "HTTP 4xx (cannot exceed stock)",
+      "actual": "HTTP 404",
+      "body": {
+        "error": "Item not in cart"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X PATCH \"http://localhost:3000/api/cart/items/10\" -H \"X-User-Id: 1\" -d '{\"quantity\":6}'"
+    },
+    {
+      "folder": "4. Coupons",
+      "test": "POST empty coupon",
+      "endpoint": "POST /api/cart/coupon",
+      "expected": "HTTP 4xx",
+      "actual": "HTTP 404 — got 404 Coupon not found",
+      "body": {
+        "error": "Coupon not found"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/cart/coupon\" -H \"X-User-Id: 1\" -d '{\"code\":\"\"}'"
+    },
+    {
+      "folder": "4. Coupons",
+      "test": "DELETE coupon",
+      "endpoint": "DELETE /api/cart/coupon",
+      "expected": "HTTP 200, coupon cleared",
+      "actual": "HTTP 200",
+      "body": {
+        "items": [],
+        "coupon": null,
+        "subtotal": 0,
+        "discount": 0,
+        "total": 0
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X DELETE \"http://localhost:3000/api/cart/coupon\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "Order total integrity (lines − discount)",
+      "endpoint": "GET /api/orders/undefined",
+      "expected": "stored total equals SUM(qty×unit_price)−discount (0)",
+      "actual": "HTTP 404 — stored=undefined, computed=0",
+      "body": {
+        "error": "Not found"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/orders/undefined\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "POST Checkout empty email",
+      "endpoint": "POST /api/checkout",
+      "expected": "HTTP 400",
+      "actual": "HTTP 400",
+      "body": {
+        "error": "Invalid email"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/checkout\" -H \"X-User-Id: 1\" -d '{\"email\":\"\"}'"
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "POST Checkout malformed email",
+      "endpoint": "POST /api/checkout",
+      "expected": "HTTP 400",
+      "actual": "HTTP 400",
+      "body": {
+        "error": "Invalid email"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/checkout\" -H \"X-User-Id: 1\" -d '{\"email\":\"ana.example.com\"}'"
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "POST Checkout empty cart",
+      "endpoint": "POST /api/checkout",
+      "expected": "HTTP 400 Cart is empty",
+      "actual": "HTTP 400",
+      "body": {
+        "error": "Cart is empty"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X POST \"http://localhost:3000/api/checkout\" -H \"X-User-Id: 1\" -d '{\"email\":\"ana@example.com\"}'"
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "GET Orders list own",
+      "endpoint": "GET /api/orders",
+      "expected": "HTTP 200, only Ana orders",
+      "actual": "HTTP 200",
+      "body": [],
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/orders\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "5. Checkout & Orders",
+      "test": "GET Orders list — Ana has no Ben seed order",
+      "endpoint": "GET /api/orders",
+      "expected": "Ana list empty or only Ana orders (no Ben order 1)",
+      "actual": "HTTP 200 — Ana orders: []",
+      "body": [],
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/orders\" -H \"X-User-Id: 1\""
+    },
+    {
+      "folder": "6. Security & Negative Paths",
+      "test": "GET Cart without X-User-Id",
+      "endpoint": "GET /api/cart",
+      "expected": "HTTP 401 or 403",
+      "actual": "HTTP 401 — {\"error\":\"Missing or invalid X-User-Id header\"}",
+      "body": {
+        "error": "Missing or invalid X-User-Id header"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/cart\""
+    },
+    {
+      "folder": "6. Security & Negative Paths",
+      "test": "GET Orders without X-User-Id",
+      "endpoint": "GET /api/orders",
+      "expected": "HTTP 401 or 403",
+      "actual": "HTTP 401",
+      "body": {
+        "error": "Missing or invalid X-User-Id header"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/orders\""
+    },
+    {
+      "folder": "6. Security & Negative Paths",
+      "test": "GET Product 999999",
+      "endpoint": "GET /api/products/999999",
+      "expected": "HTTP 404",
+      "actual": "HTTP 404",
+      "body": {
+        "error": "Product not found"
+      },
+      "curl": "curl -s -w \"\\n%{http_code}\" -X GET \"http://localhost:3000/api/products/999999\""
+    }
+  ]
+}

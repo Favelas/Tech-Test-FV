@@ -1,0 +1,944 @@
+{
+  "info": {
+    "name": "Pixel Market API",
+    "description": "Black-box API checks for the Pixel Market tech test.\n\n**Base URL:** `{{baseUrl}}` (default `http://localhost:3000`).\n**Session:** run **Setup → POST Reset**, then **Users & Session → GET Users** so `{{X-User-Id}}` is set (Ana Gomez).\n\nCheckout is `POST /api/checkout` (not `/api/orders`). Paper Knights (`productId` 12) is out of stock in seed data (Spanish catalog title: Caballeros de papel).\n\nSeveral negative tests assert behaviour from README requirements. If the app returns a different status, treat it as a defect candidate and log it in `BUGS.md`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "X-User-Id",
+      "value": "1"
+    },
+    {
+      "key": "anaUserId",
+      "value": "1"
+    },
+    {
+      "key": "benUserId",
+      "value": "2"
+    },
+    {
+      "key": "productId_bubble",
+      "value": "6"
+    },
+    {
+      "key": "productId_paperKnights",
+      "value": "12"
+    },
+    {
+      "key": "productId_quietOrbit",
+      "value": "10"
+    },
+    {
+      "key": "benSeedOrderId",
+      "value": "1"
+    },
+    {
+      "key": "lastOrderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Setup",
+      "description": "Health and database reset before a run.",
+      "item": [
+        {
+          "name": "GET Health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/health",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body status ok', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Reset",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/reset",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "description": "Restores seed data and clears carts. Run before isolated API checks."
+        }
+      ]
+    },
+    {
+      "name": "2. Users & Session",
+      "description": "Loads seed users and sets `{{X-User-Id}}` for authenticated folders.",
+      "item": [
+        {
+          "name": "GET Users (set Ana Gomez as X-User-Id)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/users",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const users = pm.response.json();",
+                  "pm.test('Seed users present', () => pm.expect(users.length).to.be.at.least(3));",
+                  "const ana = users.find((u) => u.name === 'Ana Gomez' || u.email === 'ana@example.com');",
+                  "const ben = users.find((u) => u.name === 'Ben Carter' || u.id === 2);",
+                  "pm.test('Ana Gomez found', () => pm.expect(ana).to.exist);",
+                  "pm.collectionVariables.set('X-User-Id', String(ana.id));",
+                  "pm.collectionVariables.set('anaUserId', String(ana.id));",
+                  "if (ben) pm.collectionVariables.set(\"benUserId\", String(ben.id));",
+                  "if (pm.environment.get('baseUrl')) {",
+                  "  pm.environment.set('X-User-Id', String(ana.id));",
+                  "  pm.environment.set('anaUserId', String(ana.id));",
+                  "  if (ben) pm.environment.set(\"benUserId\", String(ben.id));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "description": "Persists Ana Gomez id into collection (and active environment) variable `X-User-Id`."
+        }
+      ]
+    },
+    {
+      "name": "3. Cart & Stock",
+      "description": "Cart CRUD and stock boundaries. Requires `X-User-Id` header.",
+      "item": [
+        {
+          "name": "POST Add item — valid (Bubble Blasters)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId_bubble}},\n  \"quantity\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const cart = pm.response.json();",
+                  "pm.test('Line present', () => pm.expect(cart.items.some((i) => String(i.productId) === pm.collectionVariables.get('productId_bubble'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Add item — out of stock (Paper Knights / Caballeros de papel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId_paperKnights}},\n  \"quantity\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Out of stock rejected (4xx per README)', function () {",
+                  "  pm.expect(pm.response.code, pm.response.json().error || \"\").to.be.within(400, 499);",
+                  "});",
+                  "pm.test('No stack trace in error body', () => {",
+                  "  if (pm.response.code >= 400) {",
+                  "    const text = pm.response.text();",
+                  "    pm.expect(text.toLowerCase()).to.not.include('at ');",
+                  "    pm.expect(text.toLowerCase()).to.not.include('sqlite');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "description": "Seed product id 12, stock 0."
+        },
+        {
+          "name": "POST Add item — quantity 0 (invalid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId_bubble}},\n  \"quantity\": 0\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid quantity rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "GET Cart",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has items array', () => pm.expect(pm.response.json()).to.have.property('items'));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "PATCH Cart item — increase quantity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items/{{productId_bubble}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const line = pm.response.json().items.find((i) => String(i.productId) === pm.collectionVariables.get(\"productId_bubble\"));",
+                  "pm.test('Quantity updated', () => pm.expect(line.quantity).to.eql(2));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "PATCH Cart item — quantity 0 (boundary)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 0\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items/{{productId_bubble}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Quantity 0 rejected (4xx per README)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "PATCH Cart item — negative quantity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": -1\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items/{{productId_bubble}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Negative quantity rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "PATCH Cart item — fractional quantity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 1.5\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items/{{productId_bubble}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Fractional quantity rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Add Quiet Orbit (for stock boundary)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": {{productId_quietOrbit}},\n  \"quantity\": 1\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "PATCH Cart item — above stock (Quiet Orbit)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 6\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/items/{{productId_quietOrbit}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Above stock rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": "Quiet Orbit seed stock is 5. Run after POST Add Quiet Orbit."
+        },
+        {
+          "name": "DELETE Cart item",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/items/{{productId_bubble}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Item removed', () => pm.expect(pm.response.json().items.some((i) => String(i.productId) === pm.collectionVariables.get('productId_bubble'))).to.be.false);"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "4. Coupons",
+      "description": "Apply and remove cart coupons.",
+      "item": [
+        {
+          "name": "POST Coupon — SAVE10",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"SAVE10\"\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/coupon",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Coupon applied', () => pm.expect(pm.response.json().coupon).to.eql('SAVE10'));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Coupon — expired LAUNCH50",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"LAUNCH50\"\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/coupon",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Expired coupon rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Coupon — empty code",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/cart/coupon",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Empty coupon rejected (4xx)', () => pm.expect(pm.response.code).to.be.within(400, 499));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "DELETE Coupon",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/cart/coupon",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Coupon cleared', () => pm.expect(pm.response.json().coupon).to.be.oneOf([null, '']));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        }
+      ]
+    },
+    {
+      "name": "5. Checkout & Orders",
+      "description": "Checkout creates orders via `POST /api/checkout`. List and fetch own orders.",
+      "item": [
+        {
+          "name": "POST Checkout — valid email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana@example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/checkout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('orderId returned', () => pm.expect(body.orderId).to.be.a('number'));",
+                  "pm.collectionVariables.set('lastOrderId', String(body.orderId));",
+                  "if (pm.environment.get('baseUrl')) pm.environment.set('lastOrderId', String(body.orderId));"
+                ]
+              }
+            }
+          ],
+          "description": "Cart must contain at least one item. Run cart add requests first or reset and add."
+        },
+        {
+          "name": "POST Checkout — empty email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"\"\n}"
+            },
+            "url": "{{baseUrl}}/api/checkout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Clear error message', () => pm.expect(pm.response.json().error).to.be.a('string').and.not.empty);"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "POST Checkout — malformed email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ana.example.com\"\n}"
+            },
+            "url": "{{baseUrl}}/api/checkout",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Invalid email message', () => pm.expect(pm.response.json().error).to.match(/email/i));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "GET Orders — list own",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Response is array', () => pm.expect(pm.response.json()).to.be.an('array');"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "GET Order by id — own (last checkout)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-User-Id",
+                "value": "{{X-User-Id}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{lastOrderId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Order id matches', () => pm.expect(String(pm.response.json().id)).to.eql(pm.collectionVariables.get('lastOrderId')));"
+                ]
+              }
+            }
+          ],
+          "description": "Set `lastOrderId` via successful checkout or collection variable manually."
+        }
+      ]
+    },
+    {
+      "name": "6. Security & Negative Paths",
+      "description": "Missing auth, IDOR, and unknown resources.",
+      "item": [
+        {
+          "name": "GET Cart — without X-User-Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/cart",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 (or 403)', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+                  "pm.test('Error message present', () => pm.expect(pm.response.json().error).to.be.a('string');"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "GET Orders — without X-User-Id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/orders",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401 (or 403)', () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "GET Order by id — IDOR (Ana requests Ben seed order 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-User-Id",
+                "value": "{{anaUserId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/orders/{{benSeedOrderId}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('IDOR blocked — 403 or 404 (README: only own orders by id)', function () {",
+                  "  pm.expect(pm.response.code, 'If 200, file BUG: cross-user order read').to.be.oneOf([403, 404]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "description": "Ben Carter owns seed order id 1. Ana (`anaUserId`) must not read it."
+        },
+        {
+          "name": "GET Product — unknown id 999999",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/products/999999",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Product not found', () => pm.expect(pm.response.json().error).to.match(/not found/i));"
+                ]
+              }
+            }
+          ],
+          "description": ""
+        }
+      ]
+    }
+  ]
+}

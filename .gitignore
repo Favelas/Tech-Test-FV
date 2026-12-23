@@ -4,3 +4,4 @@ data/*.db-journal
 test-results/
 playwright-report/
 .env
+out/
